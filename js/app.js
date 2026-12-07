@@ -57,22 +57,30 @@
   let gMarkersByCat = {};
   let gMarkerById = {};
 
+  // CARTO's raster tiles now require an API key (they show an "API KEY REQUIRED" watermark),
+  // so only genuinely keyless providers are used here.
   const BASEMAPS = {
     voyager: {
-      url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-      attribution: "&copy; OpenStreetMap contributors &copy; CARTO"
+      url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      attribution: "&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors",
+      subdomains: "abc"
     },
     osm: {
-      url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      attribution: "&copy; OpenStreetMap contributors"
+      url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+      attribution: "Tiles &copy; Esri",
+      subdomains: "abc"
     },
     dark: {
-      url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-      attribution: "&copy; OpenStreetMap contributors &copy; CARTO"
+      // OpenStreetMap tiles, darkened with a CSS filter (class defined in index.html)
+      url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      attribution: "&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors",
+      subdomains: "abc",
+      className: "tiles-dark"
     },
     satellite: {
       url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-      attribution: "Tiles &copy; Esri"
+      attribution: "Tiles &copy; Esri",
+      subdomains: "abc"
     }
   };
 
@@ -148,6 +156,11 @@
 
   // ==================== INITIALIZATION ====================
   function init() {
+    // Dialogs must never be open on load
+    ["gmapsModal", "sosModal"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.hidden = true;
+    });
     bindEvents();
     renderAll();
 
@@ -202,6 +215,10 @@
 
     redrawAllMapVisuals();
     fitFullRoute();
+    // Map container may have been sized after init; make Leaflet re-measure it
+    setTimeout(() => lMap && lMap.invalidateSize(), 0);
+    setTimeout(() => lMap && lMap.invalidateSize(), 400);
+    window.addEventListener("resize", () => lMap && lMap.invalidateSize());
   }
 
   function setLeafletBasemap(key) {
@@ -210,10 +227,24 @@
     state.lastLeafletBasemap = resolvedKey;
     const cfg = BASEMAPS[resolvedKey];
     if (lTileLayer) lMap.removeLayer(lTileLayer);
+    let errorCount = 0;
     lTileLayer = L.tileLayer(cfg.url, {
       attribution: cfg.attribution,
-      maxZoom: 19
-    }).addTo(lMap);
+      maxZoom: 19,
+      subdomains: cfg.subdomains || "abc",
+      className: cfg.className || ""
+    });
+    // If a tile provider is blocked/unreachable, fall back to plain OpenStreetMap automatically
+    lTileLayer.on("tileerror", () => {
+      errorCount += 1;
+      if (errorCount === 6 && resolvedKey !== "osm") {
+        console.warn("Tiles failing for", resolvedKey, "- falling back to OpenStreetMap");
+        const sel = document.getElementById("basemapSelect");
+        if (sel) sel.value = "osm";
+        setLeafletBasemap("osm");
+      }
+    });
+    lTileLayer.addTo(lMap);
   }
 
   function renderLeafletEndpoints() {
@@ -452,8 +483,8 @@
     const selectEl = document.getElementById("basemapSelect");
     if (!selectEl) return;
     selectEl.innerHTML = `
-      <option value="voyager">Clean Street (CARTO)</option>
-      <option value="osm">OpenStreetMap</option>
+      <option value="voyager">OpenStreetMap</option>
+      <option value="osm">Esri Streets</option>
       <option value="dark">Night Map (Dark)</option>
       <option value="satellite">Satellite (Esri)</option>
       <option value="gmaps-roadmap">Google Maps (API Key)</option>

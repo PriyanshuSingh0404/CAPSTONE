@@ -6,6 +6,15 @@
   <title>SafeRoute — Corridor Intelligence</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="css/styles.css">
+  <style>
+    /* Fix: modals use the [hidden] attribute, but .modal{display:flex} was overriding it,
+       so the "Google Maps API Key" dialog sat permanently on top of the map. */
+    [hidden] { display: none !important; }
+    /* Make sure the Leaflet container always has a real size */
+    .map-section { position: relative; min-height: 400px; }
+    #map { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; background: #e8eef3; }
+    .tiles-dark { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.95); }
+  </style>
 </head>
 <body>
   <div class="app-shell">
@@ -117,8 +126,8 @@
         <div class="map-overlay-top-right">
           <div class="map-control-group">
             <select class="basemap-select" id="basemapSelect" aria-label="Basemap">
-              <option value="voyager">CARTO Voyager</option>
-              <option value="osm">OpenStreetMap</option>
+              <option value="voyager">OpenStreetMap</option>
+              <option value="osm">Esri Streets</option>
               <option value="dark">Dark</option>
               <option value="satellite">Satellite</option>
               <option value="gmaps-roadmap">Google Maps (API Key)</option>
