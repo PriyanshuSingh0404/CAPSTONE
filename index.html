@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SafeRoute — Corridor Intelligence</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <path d="M9 12l2 2 4-4"></path>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">SafeRoute</span>
+            <span class="brand-tag">Corridor Intelligence</span>
+          </div>
+        </div>
+
+        <div class="route-switcher" aria-label="Corridor selection">
+          <button class="route-btn is-active" data-corridor="ludhiana">
+            <span class="route-dot dot-ludh"></span> Ludhiana
+          </button>
+          <button class="route-btn" data-corridor="chandigarh">
+            <span class="route-dot dot-chd"></span> Chandigarh
+          </button>
+          <button class="route-btn" data-corridor="both">Both</button>
+        </div>
+
+        <div class="corridor-pill">
+          <span class="corridor-dot"></span>
+          <span class="corridor-route" id="corridorRouteText">Jalandhar → Ludhiana</span>
+          <span class="corridor-divider">•</span>
+          <span class="corridor-meta" id="corridorMetaText">NH-44 • 61.4 km</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="mode-switch" aria-label="Travel time">
+          <button class="mode-btn is-active" data-time-mode="day">Day</button>
+          <button class="mode-btn" data-time-mode="night">Night</button>
+        </div>
+        <div class="score-pill tone-moderate" id="headerScoreBadge">
+          <span class="score-pill-label">Safety</span>
+          <strong id="headerScoreValue">76/100</strong>
+        </div>
+        <button class="sos-btn" id="sosOpenBtn" type="button">SOS</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar">
+        <nav class="tabs" role="tablist" aria-label="Route information">
+          <button class="tab-btn is-active" role="tab" aria-selected="true" data-tab="overview">Overview</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="incidents">Incidents</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="services">Services</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="history">History</button>
+        </nav>
+
+        <div class="sidebar-body">
+          <section class="tab-panel is-active" id="tab-overview">
+            <div class="score-card" id="safetyScoreCard"></div>
+            <div class="section-heading">Route Segments</div>
+            <div class="segments-list" id="segmentsList"></div>
+          </section>
+
+          <section class="tab-panel" id="tab-incidents">
+            <input class="search-input" id="incidentSearch" type="search" placeholder="Search incidents">
+            <div class="filter-chips" id="incidentFilterChips">
+              <button class="chip is-active" data-filter="all">All</button>
+              <button class="chip" data-filter="accident">Accidents</button>
+              <button class="chip" data-filter="crime">Crime</button>
+              <button class="chip" data-filter="hazard">Hazards</button>
+            </div>
+            <div id="incidentsList"></div>
+          </section>
+
+          <section class="tab-panel" id="tab-services">
+            <input class="search-input" id="serviceSearch" type="search" placeholder="Search emergency services">
+            <div class="filter-chips" id="serviceFilterChips">
+              <button class="chip is-active" data-filter="all">All</button>
+              <button class="chip" data-filter="police">Police</button>
+              <button class="chip" data-filter="hospital">Hospitals</button>
+            </div>
+            <div id="servicesList"></div>
+          </section>
+
+          <section class="tab-panel" id="tab-history">
+            <div id="historyList"></div>
+          </section>
+        </div>
+
+        <footer class="sidebar-footer">Data is illustrative and should not replace official route guidance</footer>
+      </aside>
+
+      <section class="map-section" aria-label="Interactive route map">
+        <div id="map"></div>
+
+        <div class="map-overlay-top-left">
+          <div class="layer-bar" aria-label="Map layers">
+            <button class="layer-toggle is-active" data-layer="accident"><span class="dot dot-accident"></span>Accidents</button>
+            <button class="layer-toggle is-active" data-layer="crime"><span class="dot dot-crime"></span>Crime</button>
+            <button class="layer-toggle is-active" data-layer="hazard"><span class="dot dot-hazard"></span>Hazards</button>
+            <button class="layer-toggle is-active" data-layer="police"><span class="dot dot-police"></span>Police</button>
+            <button class="layer-toggle is-active" data-layer="hospital"><span class="dot dot-hospital"></span>Hospitals</button>
+            <button class="layer-toggle is-active" data-layer="history"><span class="dot dot-history"></span>History</button>
+          </div>
+        </div>
+
+        <div class="map-overlay-top-right">
+          <div class="map-control-group">
+            <select class="basemap-select" id="basemapSelect" aria-label="Basemap">
+              <option value="voyager">CARTO Voyager</option>
+              <option value="osm">OpenStreetMap</option>
+              <option value="dark">Dark</option>
+              <option value="satellite">Satellite</option>
+              <option value="gmaps-roadmap">Google Maps (API Key)</option>
+            </select>
+            <button class="map-action-btn" id="fitRouteBtn" type="button">Fit route</button>
+          </div>
+        </div>
+
+        <div class="map-overlay-bottom-left">
+          <div class="map-legend">
+            <div class="legend-row">
+              <span class="legend-title">Risk</span>
+              <span class="legend-item"><span class="swatch swatch-low"></span>Low</span>
+              <span class="legend-item"><span class="swatch swatch-moderate"></span>Moderate</span>
+              <span class="legend-item"><span class="swatch swatch-high"></span>High</span>
+            </div>
+            <div class="legend-status" id="routingStatus">
+              <span class="status-dot"></span><span>Loading live route...</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal" id="gmapsModal" hidden>
+    <div class="modal-card">
+      <h2>Google Maps API Key</h2>
+      <form id="gmapsKeyForm">
+        <input id="gmapsKeyInput" type="password" placeholder="Enter API key">
+        <div class="modal-actions">
+          <button type="button" id="gmapsClearBtn">Clear key</button>
+          <button type="button" id="gmapsCloseBtn">Cancel</button>
+          <button type="submit">Use Google Maps</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal" id="sosModal" hidden>
+    <div class="modal-card">
+      <h2>Emergency Assistance</h2>
+      <p>Choose the nearest emergency service from the Services tab.</p>
+      <div class="modal-actions">
+        <button type="button" id="sosCloseBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
